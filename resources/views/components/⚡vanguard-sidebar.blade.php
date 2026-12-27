@@ -53,7 +53,7 @@ new class extends Component
                     <x-vanguard.icon name="shield-check" />
                 </div>
                 <div class="truncate">
-                    <span class="block leading-none text-sm font-bold tracking-tight text-slate-900 dark:text-white">VANGUARD</span>
+                    <span class="block leading-none text-sm font-bold tracking-tight text-slate-900 dark:text-white">HiiAI</span>
                     <span class="text-[10px] font-semibold tracking-widest text-crimson-800 uppercase dark:text-crimson-400">Command OS</span>
                 </div>
             </div>

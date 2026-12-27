@@ -2,6 +2,7 @@
 
 use App\Ai\Agents\HiiAI;
 use App\Data\VanguardDashboardData;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -24,10 +25,12 @@ new class extends Component
     public bool $showModeMenu = false;
     public bool $isRecording = false;
     public string $copilotMode = 'Analytics';
-    public string $copilotMessage = '';
+    public string $hiiCommand = '';
     public ?string $conversationId = null;
     /** @var array<int, array{role: string, text: string, mode: string, time: string}> */
     public array $chatMessages = [];
+    public array $conversations = [];
+    public ?string $activeConversation = null;
 
     public function mount(): void
     {
@@ -48,26 +51,40 @@ new class extends Component
         // $this->readinessRows = $this->sampleReadinessRows();
         // $this->chartData = $this->sampleChartData();
 
+        $this->quickPrompts();
+
         $this->chatMessages = [
             [
                 'role' => 'assistant',
                 'text' => 'Ready for briefing, Commander. Operational yield is up <strong class="text-army-700 dark:text-army-300">14.2%</strong>, while 2 priority alerts require review in Redwood Cyber Defense.',
                 'time' => now()->format('H:i'),
+                'streaming'=>false,
             ],
         ];
     }
 
     /** @return array<int, string> */
-    #[Computed]
-    public function quickPrompts(): array
+    #[On('conversation-saved')]
+    public function quickPrompts(?string $conversationId=null): void
     {
-        return app(VanguardDashboardData::class)->quickPrompts();
+        if($conversationId){
+            $this->activeConversation = $conversationId;
+        }
+       $this->conversations = DB::table('agent_conversations')
+            ->latest('updated_at')
+            ->limit(20)
+            ->get()
+            ->map(
+                fn($converation) =>[
+                    'id'=>$converation->id,
+                    'title'=>Str::limit($converation->title ?: 'New Conversation',34),
+                ])->all(); 
     }
 
     #[On('vanguard:run-prompt')]
     public function runPrompt(string $prompt): void
     {
-        $this->copilotMessage = $prompt;
+        $this->hiiCommand = $prompt;
         $this->sendCommand();
     }
 
@@ -92,8 +109,8 @@ new class extends Component
         }
 
         // TODO: Replace simulated dictation with Web Speech API or Laravel AI transcription.
-        $this->copilotMessage = $this->copilotMessage !== ''
-            ? $this->copilotMessage
+        $this->hiiCommand = $this->hiiCommand !== ''
+            ? $this->hiiCommand
             : 'Summarize critical priority incidents';
 
         $this->dispatch('vanguard:toast', message: 'Voice dictation captured');
@@ -101,10 +118,10 @@ new class extends Component
 
     public function sendCommand(): void
     {
-
-
-
-        $text = trim($this->copilotMessage);
+        $this->validate([
+           'hiiCommand'=> ['required','string','max:2000']
+        ]);
+        $text = trim($this->hiiCommand);
         // dd($text);
 
         if ($text === '') {
@@ -116,30 +133,36 @@ new class extends Component
             'text' => e($text),
             'time' => now()->format('H:i'),
             'mode' => $this->copilotMode,
+            'streaming'=>false,
         ];
-        $response = (new HiiAI)->prompt(
-            $text,
-    // provider: Lab::Gemini,
-    model: 'gemini-3.5-flash-lite'
-        );
+       
         
-                try {
-        $this->copilotMessage = '';
+                try { 
+                    
+    //     $response = (new HiiAI)->prompt($text,
+    // // provider: Lab::Gemini,
+    // model: 'gemini-3.5-flash-lite'
+    //     );
+        $this->hiiCommand = '';
         $this->isRecording = false;
         $this->showModeMenu = false;
 
             $this->chatMessages[] = [
             'role' => 'assistant',
-            'text' => $response->text,
+            // 'text' => $response->text,
+            'text' => '',
+            'streaming'=>true,
             'time' => now()->format('H:i'),
         ];
-            
+            $this->dispatch('start-stream', message: $text);
+
         } catch (\Throwable $th) {
             report($th) ;
 
             $this->chatMessages[] = [
             'role' => 'assistant',
             'text' => 'Sorry, something went wrong, please try again',
+            'streaming'=>false,
             'time' => now()->format('H:i'),
         ];
         }
@@ -147,7 +170,7 @@ new class extends Component
 
     public function sendQuickPrompt(string $prompt): void
     {
-        $this->copilotMessage = $prompt;
+        $this->hiiCommand = $prompt;
         $this->sendCommand();
     }
 
@@ -158,10 +181,13 @@ new class extends Component
                 'role' => 'assistant',
                 'text' => 'Console cleared. Ready for new tactical queries.',
                 'mode' => $this->copilotMode,
+                'streaming'=>false,
                 'time' => now()->format('H:i'),
             ],
         ];
-        $this->conversationId = null;
+        // $this->conversationId = null;
+        #Dispatch event to clear conversation
+        $this->dispatch('conversation-reset');
         
     }
 
@@ -170,11 +196,40 @@ new class extends Component
         $this->showModeMenu = false;
     }
 
-    
+#[On('stream-complete')]
+public function onStreamComplete(string $text = ''): void
+{
+    $lastIndex = array_key_last($this->chatMessages);
+
+    if ($lastIndex === null) {
+        return;
+    }
+
+    $this->chatMessages[$lastIndex] = [
+        'role' => 'assistant',
+        'text' => $text,
+        'streaming' => false,
+        'mode' => $this->copilotMode,
+        'time' => now()->format('H:i'),
+    ];
+}
+
+    #[On('stream-error')]
+    public function onStreamError(){
+       $lastIndex= array_key_last($this->chatMessages);
+
+       $this->chatMessages[$lastIndex] = [
+        'role'=>'assistant',
+        'text'=>'Something went wrong, please try again.',
+        'streaming'=>false,
+        'mode' => $this->copilotMode,
+        'time' => now()->format('H:i'),
+       ];
+    }
 };
 ?>
 
-<div class="flex h-full w-full flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+<div class="flex h-full w-full flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" x-data="chatStream">
     {{-- Header --}}
     <div class="flex h-14 shrink-0 items-center justify-between border-b border-slate-100 px-4 dark:border-slate-800">
         <div class="flex items-center gap-2">
@@ -197,6 +252,7 @@ new class extends Component
     <div class="vanguard-scroll flex-1 space-y-3.5 overflow-y-auto p-4 text-xs" id="copilot-feed"
          x-effect="$wire.chatMessages.length; $nextTick(() => { $el.scrollTop = $el.scrollHeight })">
         @foreach ($chatMessages as $index => $message)
+
             @if ($message['role'] === 'user')
                 <div wire:key="chat-{{ $index }}" class="ml-6 rounded-2xl rounded-tr-xs bg-army-600 p-3.5 text-white shadow-2xs">
                     <div class="mb-1 flex items-center justify-between opacity-85">
@@ -206,12 +262,19 @@ new class extends Component
                     <p class="leading-relaxed">{{ $message['text'] }}</p>
                 </div>
             @else
+            
                 <div wire:key="chat-{{ $index }}" class="mr-3 rounded-2xl rounded-tl-xs border border-slate-200/70 bg-slate-100/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-800/80">
                     <div class="mb-1.5 flex items-center justify-between">
                         <span class="text-[11px] font-bold text-crimson-800 dark:text-crimson-400">HIIAI</span>
                         <span class="text-[10px] text-slate-400">{{ $message['time'] }}</span>
                     </div>
-                    <p class="leading-relaxed text-slate-700 dark:text-slate-200">{{ $message['text'] }}</p>
+                    <p class="leading-relaxed text-slate-700 dark:text-slate-200">
+                @if(($message['streaming'] ?? false) && $loop->last)
+                    <span class="markdown-body block" x-html="renderMarkdown(streamingText)"></span>
+                @else
+                    <span class="markdown-body" x-html="renderMarkdown(@js($message['text']))"></span>
+                @endif
+            </p>
                 </div>
             @endif
         @endforeach
@@ -219,10 +282,10 @@ new class extends Component
         {{-- Quick prompt suggestions --}}
         <div class="space-y-1.5">
             <p class="px-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">Quick Directives</p>
-            @foreach ($this->quickPrompts as $prompt)
-                <button type="button" wire:click="sendQuickPrompt('{{ $prompt }}')" wire:key="prompt-{{ $loop->index }}"
+            @foreach ($this->conversations as $prompt)
+                <button type="button" wire:click="sendQuickPrompt('{{ $prompt['title'] }}')" wire:key="prompt-{{ $loop->index }}"
                         class="group flex w-full items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-slate-600 transition hover:border-army-600/30 hover:bg-army-50 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:bg-slate-800">
-                    <span>{{ $prompt }}</span>
+                    <span>{{ $prompt['title'] }}</span>
                     <x-vanguard.icon name="arrow-up-right" class="size-3.5 text-slate-400 transition group-hover:text-army-600" />
                 </button>
             @endforeach
@@ -243,7 +306,7 @@ new class extends Component
 
         <div class="rounded-2xl border border-slate-200 bg-white shadow-2xs transition-all focus-within:border-army-600 focus-within:ring-2 focus-within:ring-army-600/15 dark:border-slate-700 dark:bg-slate-800 dark:focus-within:border-army-500">
             
-                      <textarea wire:model="copilotMessage" rows="3" placeholder="{{ $isRecording ? 'Speak clearly... transcribing tactical audio...' : 'Issue command, query telemetry, or dictate note...' }}" class="w-full resize-none bg-transparent p-3 pb-1 text-xs leading-relaxed text-slate-800 placeholder-slate-400 focus:outline-none dark:text-slate-100" @keydown.enter.prevent="if (!$event.shiftKey) { $wire.sendCommand() }"></textarea>
+                      <textarea wire:model="hiiCommand" rows="3" placeholder="{{ $isRecording ? 'Speak clearly... transcribing tactical audio...' : 'Issue command, query telemetry, or dictate note...' }}" class="w-full resize-none bg-transparent p-3 pb-1 text-xs leading-relaxed text-slate-800 placeholder-slate-400 focus:outline-none dark:text-slate-100" @keydown.enter.prevent="if (!$event.shiftKey) { $wire.sendCommand() }"></textarea>
 
             <div class="relative flex items-center justify-between gap-2 px-2.5 pt-1 pb-2.5">
                 {{-- Mode dropdown menu button --}}
@@ -288,3 +351,260 @@ new class extends Component
         </div>
     </div>
 </div>
+
+<style>
+    .markdown-body h1,
+    .markdown-body h2,
+    .markdown-body h3 {
+        font-weight: 600;
+        margin: 0.7rem 0 0.5rem;
+    }
+    .markdown-body p {
+        margin: 0.5rem 0;
+    }
+
+    .markdown-body ul,
+    .markdown-body ol {
+        margin: 0.5rem 0;
+        padding-left: 1.25rem;
+    }
+
+    .markdown-body ul {
+        list-style-type: disc;
+    }
+    
+    .markdown-body ol {
+        list-style-type: decimal;
+    }
+
+    .markdown-body strong {
+        font-weight: 600;
+    }
+
+    .markdown-body code {
+        background: rgb(39, 39, 42);
+        padding: 0.1rem 0.3rem;
+        border-radius: 0.25rem;
+        font-size: 0.85rem;
+    }
+    
+    .markdown-body pre {
+        background: rgb(39, 39, 42);
+        padding: 1rem;
+        border-radius: 0.5rem;
+        font-size: 0.85rem;
+        overflow-x: auto;
+        color: #fff;
+    }
+    .markdown-body pre code {
+        background: transparent;
+        padding: 1rem;
+        border-radius: 0;
+        margin: 0.75rem 0;
+        color: #fff;
+        overflow-x: auto;
+    }
+    
+ .markdown-body table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0; 
+  font-size: 0.85rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  overflow-x: auto;
+}
+
+/* Header Styles */
+.markdown-body table thead tr {
+  background-color: #6b7280;
+}
+
+.markdown-body table thead tr th {
+  color: #ffffff;
+  font-weight: 500;
+  text-transform: uppercase;
+  padding: 8px;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+  
+}
+
+.markdown-body th:last-child {
+  
+}
+
+/* Body Styles */
+.markdown-body tbody tr {
+  background-color: #ffffff;
+  transition: background-color 0.15s ease;
+}
+
+.markdown-body tbody tr:nth-child(even) {
+  background-color: #f9fafb;
+}
+
+.markdown-body tbody tr:hover {
+  background-color: #e5e7eb;
+}
+
+.markdown-body td {
+  color: #374151;
+  padding: 8px;
+  border-bottom: 1px solid #e5e7eb;
+  
+}
+
+.markdown-body td:last-child {
+  
+}
+
+.markdown-body tbody tr:last-child td {
+  
+}
+
+/* Status badges (used in the Status column) */
+ .markdown-body .status {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-block;
+}
+.markdown-body .active {
+  background-color: #dcfce7;
+  color: #166534;
+}
+.markdown-body .away {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+.markdown-body .inactive {
+  background-color: #f3f4f6;
+  color: #6b7280;
+}
+</style>
+
+@script
+
+    <script>
+        // Markdown
+        window.renderMarkdown = function(text) {
+           return DOMPurify.sanitize(window.marked.parse(text || ''));
+        }
+
+        Alpine.data('chatStream', () =>({
+            streamingText: '',
+            conversationId: null,
+
+            init() {
+                this.$wire.on('start-stream',({ message }) => {
+                    this.startStream(message);
+                });
+
+                //Listening event
+                this.$wire.on('conversation-reset',() => {
+                    this.conversationId = null;
+                    this.streamingText = '';
+                });
+            },
+            //function star streaming 
+            async startStream(message){
+                this.streamingText='';
+
+                console.log('Sending conversation Id: ', this.conversationId);
+
+                try{
+
+                
+                const response = await fetch('{{ route('chat.stream') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'text/event-stream',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        conversation_id: this.conversationId
+                    }),
+                });
+
+                const reader = response.body.getReader();
+
+                
+                const decoder = new TextDecoder();
+
+                let buffer = '';
+
+                while(true){
+                    const { done, value } = await reader.read();
+
+                if(done) break;
+
+                buffer += decoder.decode(value, {
+                    stream:true,
+                });
+
+                const lines = buffer.split('\n');
+                buffer = lines.pop();
+
+                for(const line of lines ){
+                    if(!line.startsWith('data: ')){
+                        continue;
+                    }
+
+                    const data = line.slice(6).trim();
+                    if(data === '[DONE]'){
+                        this.$wire.dispatch('stream-complete',{
+                            text: this.streamingText,
+                        });
+
+                        return;
+                    }
+
+                    try{
+
+                        const parsed = JSON.parse(data);
+
+                        if(parsed.content){
+                            this.streamingText +=parsed.content;
+                        }
+                        
+                        //Capture conversation ID
+                        if(parsed.conversation_id){
+                            this.conversationId =parsed.conversation_id;
+
+                            //Dispatch events to referesh conversation history
+                            livewire.dispatch('conversation-saved',{
+                                conversationId: this.conversationId
+                            });
+                            console.log('Stored conversation Id: ', this.conversationId);
+                        }
+
+                        if(parsed.error){
+                            this.$wire.dispatch('stream-error');
+                            return;
+                        }
+
+                    } catch(error) {
+                        console.error('Invalide Stream data: ', error);
+                    }
+                }
+            }
+
+            this.$wire.dispatch('stream-complete',{
+                text: this.streamingText,
+            });
+                
+        }
+        catch(error){
+            console.error(error);
+            this.$wire.dispatch('stream-error');
+        }
+                // 
+            }
+        }));
+    </script>
+
+@endscript

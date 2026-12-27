@@ -31,7 +31,7 @@ class HiiAI implements Agent, Conversational, HasTools
     /**
      * @param  string  $mode  Active copilot persona: Analytics, Risk Audit, or Field Brief.
      */
-    public function __construct(public readonly string $mode = 'Analytics') {}
+    public function __construct(public readonly string $mode = '') {}
 
     /**
      * System instructions grounded in the current dashboard snapshot.

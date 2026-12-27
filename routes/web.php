@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\StreamController;
 use App\Http\Middleware\EnsureTeamMembership;
 use Illuminate\Support\Facades\Route;
 
@@ -10,6 +11,8 @@ Route::prefix('{current_team}')
     ->group(function () {
         // Full-page Livewire 4 dashboard (SFC: resources/views/pages/⚡vanguard-dashboard.blade.php)
         Route::livewire('dashboard', 'pages::vanguard-dashboard')->name('dashboard');
+
+        Route::post('/chat/stream/',StreamController::class)->name('chat.stream');
     });
 
 require __DIR__.'/settings.php';
