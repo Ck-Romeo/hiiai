@@ -29,12 +29,30 @@ new class extends Component
     public ?string $conversationId = null;
     /** @var array<int, array{role: string, text: string, mode: string, time: string}> */
     public array $chatMessages = [];
-    public array $conversations = [];
+    // public array $conversations = [];
+    public array $initialMessages = [];
     public ?string $activeConversation = null;
 
-    public function mount(): void
+    public function mount(?string $conversationId=null, array $initialMessages=[]): void
     {
         // $this->conversationId = session('vanguard_hii_ai_conversation_id');
+        $this->conversationId =$conversationId;
+        $this->initialMessages =$initialMessages;
+        
+        //check if its an existing conversation
+        if($this->conversationId){
+            $this->chatMessages =$initialMessages;
+        }
+        else{
+            $this->chatMessages = [
+            [
+                'role' => 'assistant',
+                'text' => 'Ready for briefing, Commander. Operational yield is up <strong class="text-army-700 dark:text-army-300">14.2%</strong>, while 2 priority alerts require review in Redwood Cyber Defense.',
+                'time' => now()->format('H:i'),
+                'streaming'=>false,
+            ],
+        ];
+        }
 
         // $this->chatMessages = [
         //     [
@@ -51,35 +69,12 @@ new class extends Component
         // $this->readinessRows = $this->sampleReadinessRows();
         // $this->chartData = $this->sampleChartData();
 
-        $this->quickPrompts();
+        // $this->quickPrompts();
 
-        $this->chatMessages = [
-            [
-                'role' => 'assistant',
-                'text' => 'Ready for briefing, Commander. Operational yield is up <strong class="text-army-700 dark:text-army-300">14.2%</strong>, while 2 priority alerts require review in Redwood Cyber Defense.',
-                'time' => now()->format('H:i'),
-                'streaming'=>false,
-            ],
-        ];
+        
     }
 
-    /** @return array<int, string> */
-    #[On('conversation-saved')]
-    public function quickPrompts(?string $conversationId=null): void
-    {
-        if($conversationId){
-            $this->activeConversation = $conversationId;
-        }
-       $this->conversations = DB::table('agent_conversations')
-            ->latest('updated_at')
-            ->limit(20)
-            ->get()
-            ->map(
-                fn($converation) =>[
-                    'id'=>$converation->id,
-                    'title'=>Str::limit($converation->title ?: 'New Conversation',34),
-                ])->all(); 
-    }
+    
 
     #[On('vanguard:run-prompt')]
     public function runPrompt(string $prompt): void
@@ -215,17 +210,20 @@ public function onStreamComplete(string $text = ''): void
 }
 
     #[On('stream-error')]
-    public function onStreamError(){
-       $lastIndex= array_key_last($this->chatMessages);
+public function handleStreamError(
+    $error = null,
+    $partial = false,
+    $text = ''
+) {
+    logger()->warning('HiiAI frontend stream error', [
+        'error' => $error,
+        'partial' => $partial,
+    ]);
 
-       $this->chatMessages[$lastIndex] = [
-        'role'=>'assistant',
-        'text'=>'Something went wrong, please try again.',
-        'streaming'=>false,
-        'mode' => $this->copilotMode,
-        'time' => now()->format('H:i'),
-       ];
-    }
+    // Do not discard partial response text.
+    // Do not automatically create a new conversation.
+}
+
 };
 ?>
 
@@ -279,17 +277,7 @@ public function onStreamComplete(string $text = ''): void
             @endif
         @endforeach
 
-        {{-- Quick prompt suggestions --}}
-        <div class="space-y-1.5">
-            <p class="px-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">Quick Directives</p>
-            @foreach ($this->conversations as $prompt)
-                <button type="button" wire:click="sendQuickPrompt('{{ $prompt['title'] }}')" wire:key="prompt-{{ $loop->index }}"
-                        class="group flex w-full items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-slate-600 transition hover:border-army-600/30 hover:bg-army-50 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:bg-slate-800">
-                    <span>{{ $prompt['title'] }}</span>
-                    <x-vanguard.icon name="arrow-up-right" class="size-3.5 text-slate-400 transition group-hover:text-army-600" />
-                </button>
-            @endforeach
-        </div>
+        
     </div>
 
     {{-- Bottom-pinned composer: textarea + dropdown button + mic indicator + send --}}
@@ -488,123 +476,258 @@ public function onStreamComplete(string $text = ''): void
 @script
 
     <script>
-        // Markdown
-        window.renderMarkdown = function(text) {
-           return DOMPurify.sanitize(window.marked.parse(text || ''));
+       
+// Markdown rendering
+window.renderMarkdown = function (text) {
+    return DOMPurify.sanitize(
+        window.marked.parse(text || '')
+    );
+};
+
+Alpine.data('chatStream', () => ({
+    streamingText: '',
+    conversationId: @js($conversationId),
+
+    isStreaming: false,
+    streamError: null,
+    reader: null,
+
+    init() {
+        this.$wire.on('start-stream', ({ message }) => {
+            this.startStream(message);
+        });
+
+        this.$wire.on('conversation-reset', () => {
+            this.conversationId = null;
+            this.streamingText = '';
+            this.streamError = null;
+        });
+    },
+
+    async startStream(message) {
+
+        // Prevent simultaneous requests from this component.
+        if (this.isStreaming) {
+            console.warn('A response is already being generated.');
+            return;
         }
 
-        Alpine.data('chatStream', () =>({
-            streamingText: '',
-            conversationId: null,
+        this.isStreaming = true;
+        this.streamingText = '';
+        this.streamError = null;
 
-            init() {
-                this.$wire.on('start-stream',({ message }) => {
-                    this.startStream(message);
-                });
+        let completed = false;
+        let serverError = false;
 
-                //Listening event
-                this.$wire.on('conversation-reset',() => {
-                    this.conversationId = null;
-                    this.streamingText = '';
-                });
-            },
-            //function star streaming 
-            async startStream(message){
-                this.streamingText='';
+        const dispatchComplete = () => {
+            if (completed) return;
 
-                console.log('Sending conversation Id: ', this.conversationId);
+            completed = true;
 
-                try{
+            this.$wire.dispatch('stream-complete', {
+                text: this.streamingText,
+            });
+        };
 
-                
-                const response = await fetch('{{ route('chat.stream') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'text/event-stream',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-                    },
-                    body: JSON.stringify({
-                        message: message,
-                        conversation_id: this.conversationId
-                    }),
-                });
+        const dispatchError = (error, partial = false) => {
+            this.streamError = error;
 
-                const reader = response.body.getReader();
+            this.$wire.dispatch('stream-error', {
+                error: error,
+                partial: partial,
+                text: this.streamingText,
+            });
+        };
 
-                
-                const decoder = new TextDecoder();
+        console.log('Sending conversation ID:', this.conversationId);
 
-                let buffer = '';
+        try {
 
-                while(true){
-                    const { done, value } = await reader.read();
+            const response = await fetch('{{ route('chat.stream') }}', {
+                method: 'POST',
 
-                if(done) break;
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'text/event-stream',
+                    'Cache-Control': 'no-cache',
+                    'X-CSRF-TOKEN': document
+                        .querySelector('meta[name="csrf-token"]')
+                        .content,
+                },
 
-                buffer += decoder.decode(value, {
-                    stream:true,
-                });
+                body: JSON.stringify({
+                    message: message,
+                    conversation_id: this.conversationId,
+                }),
+            });
 
-                const lines = buffer.split('\n');
-                buffer = lines.pop();
+            // Check HTTP errors before reading the stream.
+            if (!response.ok) {
+                throw new Error(
+                    `Server returned HTTP ${response.status}`
+                );
+            }
 
-                for(const line of lines ){
-                    if(!line.startsWith('data: ')){
-                        continue;
-                    }
+            if (!response.body) {
+                throw new Error('Streaming response is unavailable.');
+            }
 
-                    const data = line.slice(6).trim();
-                    if(data === '[DONE]'){
-                        this.$wire.dispatch('stream-complete',{
-                            text: this.streamingText,
+            this.reader = response.body.getReader();
+
+            const decoder = new TextDecoder();
+
+            let buffer = '';
+
+            /**
+             * Process one complete SSE event.
+             */
+            const processEvent = (eventBlock) => {
+
+                const lines = eventBlock.split(/\r?\n/);
+
+                const dataLines = lines
+                    .filter(line => line.startsWith('data:'))
+                    .map(line => line.slice(5).replace(/^ /, ''));
+
+                if (!dataLines.length) return;
+
+                const data = dataLines.join('\n');
+
+                if (data === '[DONE]') {
+                    return 'DONE';
+                }
+
+                let parsed;
+
+                try {
+                    parsed = JSON.parse(data);
+                } catch (error) {
+                    console.error('Invalid SSE JSON:', data, error);
+                    return;
+                }
+
+                // Append incoming text without replacing existing text.
+                if (typeof parsed.content === 'string') {
+                    this.streamingText += parsed.content;
+                }
+
+                // Capture conversation ID.
+                if (parsed.conversation_id) {
+
+                    const previousId = this.conversationId;
+
+                    this.conversationId = parsed.conversation_id;
+
+                    if (previousId !== this.conversationId) {
+                        this.$wire.dispatch('conversation-saved', {
+                            conversationId: this.conversationId,
                         });
-
-                        return;
                     }
 
-                    try{
+                    console.log(
+                        'Stored conversation ID:',
+                        this.conversationId
+                    );
+                }
 
-                        const parsed = JSON.parse(data);
+                // Handle backend errors without discarding partial text.
+                if (parsed.error) {
 
-                        if(parsed.content){
-                            this.streamingText +=parsed.content;
-                        }
-                        
-                        //Capture conversation ID
-                        if(parsed.conversation_id){
-                            this.conversationId =parsed.conversation_id;
+                    serverError = true;
 
-                            //Dispatch events to referesh conversation history
-                            livewire.dispatch('conversation-saved',{
-                                conversationId: this.conversationId
-                            });
-                            console.log('Stored conversation Id: ', this.conversationId);
-                        }
+                    dispatchError(
+                        parsed.error,
+                        Boolean(parsed.partial || this.streamingText)
+                    );
 
-                        if(parsed.error){
-                            this.$wire.dispatch('stream-error');
-                            return;
-                        }
+                    return 'ERROR';
+                }
+            };
 
-                    } catch(error) {
-                        console.error('Invalide Stream data: ', error);
+            /**
+             * Read the stream.
+             */
+            let streamFinished = false;
+
+            while (!streamFinished) {
+
+                const { done, value } = await this.reader.read();
+
+                if (done) {
+                    streamFinished = true;
+                } else {
+
+                    buffer += decoder.decode(value, {
+                        stream: true,
+                    });
+                }
+
+                // Process complete SSE events, separated by blank lines.
+                const events = buffer.split(/\r?\n\r?\n/);
+
+                buffer = events.pop() ?? '';
+
+                for (const eventBlock of events) {
+
+                    const result = processEvent(eventBlock);
+
+                    if (result === 'DONE') {
+                        streamFinished = true;
+                        break;
+                    }
+
+                    if (result === 'ERROR') {
+                        streamFinished = true;
+                        break;
                     }
                 }
             }
 
-            this.$wire.dispatch('stream-complete',{
-                text: this.streamingText,
-            });
-                
-        }
-        catch(error){
-            console.error(error);
-            this.$wire.dispatch('stream-error');
-        }
-                // 
+            // Process any remaining decoder data.
+            buffer += decoder.decode();
+
+            if (buffer.trim() && !serverError) {
+
+                const result = processEvent(buffer);
+
+                if (result === 'ERROR') {
+                    serverError = true;
+                }
             }
-        }));
+
+            // Preserve the text even when the provider fails.
+            if (serverError) {
+                return;
+            }
+
+            dispatchComplete();
+
+        } catch (error) {
+
+            console.error('HiiAI stream error:', error);
+
+            dispatchError(
+                error.message || 'Connection interrupted. Please try again.',
+                Boolean(this.streamingText)
+            );
+
+        } finally {
+
+            if (this.reader) {
+                try {
+                    this.reader.releaseLock();
+                } catch (error) {
+                    console.warn('Reader cleanup:', error);
+                }
+
+                this.reader = null;
+            }
+
+            this.isStreaming = false;
+        }
+    },
+}));
+
     </script>
 
 @endscript

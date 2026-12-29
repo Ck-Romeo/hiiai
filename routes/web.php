@@ -13,6 +13,8 @@ Route::prefix('{current_team}')
         Route::livewire('dashboard', 'pages::vanguard-dashboard')->name('dashboard');
 
         Route::post('/chat/stream/',StreamController::class)->name('chat.stream');
+
+        Route::livewire('dashboard/{conversationId}', 'pages::vanguard-dashboard')->name('dashboard');
     });
 
 require __DIR__.'/settings.php';

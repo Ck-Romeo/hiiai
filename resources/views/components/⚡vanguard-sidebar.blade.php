@@ -19,10 +19,18 @@ new class extends Component
 {
     #[Modelable]
     public bool $collapsed = false;
+    public array $conversations = [];
 
     #[Reactive]
     public string $activeMenu = 'Command Overview';
 
+    public function mount(): void
+    {
+       
+        $this->agentConversations();
+
+        
+    }
     /** @return array<int, array{label: string, items: array<int, array<string, mixed>>}> */
     #[Computed]
     public function menuGroups(): array
@@ -41,6 +49,25 @@ new class extends Component
         // TODO: Route to a dedicated Livewire page/component per menu key.
         $this->dispatch('vanguard:menu-selected', key: $key);
     }
+
+    /** @return array<int, string> */
+    #[On('conversation-saved')]
+    public function agentConversations(?string $conversationId=null): void
+    {
+        if($conversationId){
+            $this->activeConversation = $conversationId;
+        }
+       $this->conversations = DB::table('agent_conversations')
+            ->latest('updated_at')
+            ->limit(20)
+            ->get()
+            ->map(
+                fn($converation) =>[
+                    'id'=>$converation->id,
+                    'title'=>Str::limit($converation->title ?: 'New Conversation',34),
+                ])->all(); 
+    }
+
 };
 ?>
 
@@ -100,6 +127,18 @@ new class extends Component
                 </button>
             @endforeach
         @endforeach
+
+        {{-- Quick prompt suggestions --}}
+        <div class="space-y-1.5">
+            <p class="px-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">Chat History</p>
+            @foreach ($this->conversations as $prompt)
+                <a href="dashboard/{{ $prompt['id'] }}" wire:key="prompt-{{ $loop->index }}"
+                        class="group flex w-full items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-slate-600 transition hover:border-army-600/30 hover:bg-army-50 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:bg-slate-800">
+                    <span>{{ $prompt['title'] }}</span>
+                    <x-vanguard.icon name="arrow-up-right" class="size-3.5 text-slate-400 transition group-hover:text-army-600" />
+                </a>
+            @endforeach
+        </div>
     </nav>
 
     {{-- Compact system readiness footer --}}

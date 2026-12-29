@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   below, plus `vanguard:*` events forwarded onward to sibling children.
  * - Standalone layout: `theme-toggled` browser event toggles `<html class="dark">`.
  */
-new #[Layout('layouts::vanguard')] #[Title('Vanguard | Command Dashboard')] class extends Component
+new #[Layout('layouts::vanguard')] #[Title('HiiAI | Command Dashboard')] class extends Component
 {
     public string $search = '';
     public string $activeMenu = 'Command Overview';
@@ -31,11 +31,34 @@ new #[Layout('layouts::vanguard')] #[Title('Vanguard | Command Dashboard')] clas
     public ?string $mobilePanel = null;
 
     public ?string $toast = null;
+    public ?string $conversationId = null;
+    public array $chatMessages = [];
+    public string $copilotMode = 'Analytics';
     public int $toastId = 0;
 
-    public function mount(): void
+    public function mount(?string $conversationId=null): void
     {
+        $this->conversationId = $conversationId;
+        if($conversationId){
+            $this->loadMessages($conversationId);
+        } 
+        
         $this->darkMode = (bool) session('vanguard_dark_mode', false);
+    }
+
+    public function loadMessages($conversationId): void {
+        
+        $this->chatMessages=DB::table('agent_conversation_messages')
+                    ->where('conversation_id',$conversationId)
+                    ->orderBy('created_at')
+                    ->get()
+                    ->map(fn($message) => [
+                        'role' => $message->role,
+                        'text' => $message->content,
+                        'mode' => $this->copilotMode,
+                        'streaming'=>false,
+                        'time' => date('H:i',strtotime($message->created_at)),
+                    ])->all();
     }
 
     // ==================== CHILD EVENT HANDLERS ==============================
@@ -121,7 +144,7 @@ new #[Layout('layouts::vanguard')] #[Title('Vanguard | Command Dashboard')] clas
 
         {{-- 2. Left sidebar (fixed on mobile, collapsible on desktop) --}}
         <div class="fixed inset-y-0 left-0 z-40 flex h-full shrink-0 transition-all duration-200 lg:static lg:translate-x-0 {{ $sidebarCollapsed ? 'w-[72px]' : 'w-64' }} {{ $mobilePanel === 'left' ? 'translate-x-0' : '-translate-x-full' }}">
-            <livewire:vanguard-sidebar wire:model="sidebarCollapsed" :active-menu="$activeMenu" />
+            <livewire:vanguard-sidebar wire:model="sidebarCollapsed" :active-menu="$activeMenu" :active-conversation-id="$conversationId" :conversation-id="$conversationId" />
         </div>
 
         {{-- 3. Middle main dashboard area (only column that scrolls) --}}
@@ -161,7 +184,7 @@ new #[Layout('layouts::vanguard')] #[Title('Vanguard | Command Dashboard')] clas
 
         {{-- 4. Right copilot sidebar (composer pinned at bottom) --}}
         <div class="fixed inset-y-0 right-0 z-40 flex h-full w-80 shrink-0 transition-transform duration-200 xl:static xl:w-88 {{ $mobilePanel === 'right' ? 'translate-x-0' : 'translate-x-full xl:translate-x-0' }}">
-            <livewire:vanguard-copilot />
+            <livewire:vanguard-copilot :initial-messages="$chatMessages" :conversation-id="$conversationId"  />
         </div>
     </div>
 
