@@ -54,7 +54,7 @@ class SearchProducts implements Tool
             $query->where('price','<=',$maxPrice);
         }
 
-        $products=$query->where('in_stock',true)->orderBy('price')->limit(10)->get();
+        $products=$query->where('in_stock',true)->orderBy('price')->get();
 
         if($products->isEmpty()){
            return 'No product matching the given criteria.'; 

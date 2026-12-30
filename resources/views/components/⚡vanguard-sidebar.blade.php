@@ -100,13 +100,18 @@ new class extends Component
 
     {{-- Scrollable menu list below the menu title --}}
     <nav class="vanguard-scroll flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+        <a href="{{ route('dashboard') }}" 
+                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs transition font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+                    <span>Dashboard</span>
+                    <x-vanguard.icon name="arrow-up-right" class="size-3.5 text-slate-400 transition group-hover:text-army-600" />
+                </a>
         @foreach ($this->menuGroups as $groupIndex => $group)
             @if ($groupIndex > 0 && ! $collapsed)
                 <div class="px-2 pt-3 pb-1">
                     <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase dark:text-slate-500">{{ $group['label'] }}</p>
                 </div>
             @endif
-
+            
             @foreach ($group['items'] as $item)
                 @php
                     $isActive = $activeMenu === $item['key'];
@@ -132,7 +137,7 @@ new class extends Component
         <div class="space-y-1.5">
             <p class="px-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">Chat History</p>
             @foreach ($this->conversations as $prompt)
-                <a href="dashboard/{{ $prompt['id'] }}" wire:key="prompt-{{ $loop->index }}"
+                <a href="{{ route('c.dashboard', ['conversationId' => $prompt['id']]) }}" wire:key="prompt-{{ $loop->index }}"
                         class="group flex w-full items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-slate-600 transition hover:border-army-600/30 hover:bg-army-50 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:bg-slate-800">
                     <span>{{ $prompt['title'] }}</span>
                     <x-vanguard.icon name="arrow-up-right" class="size-3.5 text-slate-400 transition group-hover:text-army-600" />
