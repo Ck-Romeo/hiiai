@@ -1,36 +1,38 @@
 <?php
 
+use App\Data\HiiAiConversationData;
 use App\Data\HiiAiDashboardData;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Modelable;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Reactive;
 use Livewire\Component;
 
 /**
- * Fixed, collapsible left sidebar.
+ * Fixed, collapsible left sidebar for the command shell.
  *
  * Communication contract:
- * - `$collapsed` is `#[Modelable]`, bound with `wire:model="sidebarCollapsed"` on
- *   the parent so show/hide updates stay in sync both ways.
- * - `$activeMenu` is `#[Reactive]` so parent navigation changes highlight the item.
- * - `vanguard:menu-selected` informs the parent to update the main header title.
+ * - `$collapsed` is `#[Modelable]`, bound with `wire:model="sidebarCollapsed"`.
+ * - `$activeMenu` is `#[Reactive]` so navigation highlights the active page.
+ * - AI Interactions are read directly from `agent_conversations` and link to
+ *   their saved conversation so operators can continue a previous session.
  */
 new class extends Component
 {
     #[Modelable]
     public bool $collapsed = false;
-    public array $conversations = [];
 
     #[Reactive]
     public string $activeMenu = 'Command Overview';
 
+    /** @var array<int, array{id: string, title: string, time: string}> */
+    public array $conversations = [];
+
     public function mount(): void
     {
-       
-        $this->agentConversations();
-
-        
+        $this->conversations = app(HiiAiConversationData::class)->conversations();
     }
+
     /** @return array<int, array{label: string, items: array<int, array<string, mixed>>}> */
     #[Computed]
     public function menuGroups(): array
@@ -43,31 +45,11 @@ new class extends Component
         $this->collapsed = ! $this->collapsed;
     }
 
-    public function selectMenu(string $key): void
-    {
-        // Reactive props are owned by the parent; notify it to update activeMenu.
-        // TODO: Route to a dedicated Livewire page/component per menu key.
-        $this->dispatch('vanguard:menu-selected', key: $key);
-    }
-
-    /** @return array<int, string> */
     #[On('conversation-saved')]
-    public function agentConversations(?string $conversationId=null): void
+    public function refreshConversations(?string $conversationId = null): void
     {
-        if($conversationId){
-            $this->activeConversation = $conversationId;
-        }
-       $this->conversations = DB::table('agent_conversations')
-            ->latest('updated_at')
-            ->limit(20)
-            ->get()
-            ->map(
-                fn($converation) =>[
-                    'id'=>$converation->id,
-                    'title'=>Str::limit($converation->title ?: 'New Conversation',34),
-                ])->all(); 
+        $this->conversations = app(HiiAiConversationData::class)->conversations();
     }
-
 };
 ?>
 
@@ -100,18 +82,13 @@ new class extends Component
 
     {{-- Scrollable menu list below the menu title --}}
     <nav class="vanguard-scroll flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        <a href="{{ route('dashboard') }}" 
-                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs transition font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
-                    <span>Dashboard</span>
-                    <x-vanguard.icon name="arrow-up-right" class="size-3.5 text-slate-400 transition group-hover:text-army-600" />
-                </a>
         @foreach ($this->menuGroups as $groupIndex => $group)
             @if ($groupIndex > 0 && ! $collapsed)
                 <div class="px-2 pt-3 pb-1">
                     <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase dark:text-slate-500">{{ $group['label'] }}</p>
                 </div>
             @endif
-            
+
             @foreach ($group['items'] as $item)
                 @php
                     $isActive = $activeMenu === $item['key'];
@@ -119,9 +96,9 @@ new class extends Component
                         ? 'text-white'
                         : (($item['tone'] ?? '') === 'crimson' ? 'text-crimson-700 dark:text-crimson-400' : 'text-army-600 dark:text-army-400');
                 @endphp
-                <button type="button" wire:click="selectMenu('{{ $item['key'] }}')" wire:key="menu-{{ $item['key'] }}"
-                        title="{{ $item['label'] }}"
-                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs transition {{ $collapsed ? 'justify-center px-0' : '' }} {{ $isActive ? 'bg-army-600 font-semibold text-white shadow-xs' : 'font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800' }}">
+                <a href="{{ route(app(HiiAiDashboardData::class)->routeForMenu($item['key'])) }}" wire:navigate wire:key="menu-{{ $item['key'] }}"
+                   title="{{ $item['label'] }}"
+                   class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs transition {{ $collapsed ? 'justify-center px-0' : '' }} {{ $isActive ? 'bg-army-600 font-semibold text-white shadow-xs' : 'font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800' }}">
                     <x-vanguard.icon name="{{ $item['icon'] }}" class="size-4 shrink-0 {{ $iconTone }}" />
                     @unless ($collapsed)
                         <span class="truncate">{{ $item['label'] }}</span>
@@ -129,21 +106,25 @@ new class extends Component
                             <span class="ml-auto rounded-md px-1.5 py-0.5 text-[10px] font-bold {{ ($item['tone'] ?? '') === 'crimson' ? 'bg-crimson-100 text-crimson-800 dark:bg-crimson-950 dark:text-crimson-300' : 'bg-army-100 text-army-700 dark:bg-army-900/60 dark:text-army-300' }}">{{ $item['badge'] }}</span>
                         @endif
                     @endunless
-                </button>
+                </a>
             @endforeach
         @endforeach
 
-        {{-- Quick prompt suggestions --}}
-        <div class="space-y-1.5">
-            <p class="px-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">AI Interraction</p>
-            @foreach ($this->conversations as $prompt)
-                <a href="{{ route('c.dashboard', ['conversationId' => $prompt['id']]) }}" wire:key="prompt-{{ $loop->index }}"
-                        class="group flex w-full items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-slate-600 transition hover:border-army-600/30 hover:bg-army-50 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:bg-slate-800">
-                    <span>{{ $prompt['title'] }}</span>
-                    <x-vanguard.icon name="arrow-up-right" class="size-3.5 text-slate-400 transition group-hover:text-army-600" />
-                </a>
-            @endforeach
-        </div>
+        {{-- AI Interactions loaded directly from agent_conversations --}}
+        @unless ($collapsed)
+            <div class="space-y-1.5 pt-4">
+                <p class="px-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">AI Interactions</p>
+                @forelse ($conversations as $conversation)
+                    <a href="{{ route('ai-research.conversation', ['conversationId' => $conversation['id']]) }}" wire:navigate wire:key="conversation-{{ $conversation['id'] }}"
+                       class="group flex w-full items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-xs text-slate-600 transition hover:border-army-600/30 hover:bg-army-50 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:bg-slate-800">
+                        <span class="truncate">{{ $conversation['title'] }}</span>
+                        <x-vanguard.icon name="arrow-up-right" class="size-3.5 shrink-0 text-slate-400 transition group-hover:text-army-600" />
+                    </a>
+                @empty
+                    <p class="px-1 text-[11px] text-slate-400">No saved AI interactions yet.</p>
+                @endforelse
+            </div>
+        @endunless
     </nav>
 
     {{-- Compact system readiness footer --}}

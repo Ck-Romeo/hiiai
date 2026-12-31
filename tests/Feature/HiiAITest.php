@@ -5,16 +5,16 @@ use App\Ai\Tools\HiiAITelemetryTool;
 use Laravel\Ai\Tools\Request;
 
 test('HiiAI exposes grounded instructions and telemetry tools', function () {
-    $agent = HiiAI::make(mode: 'Risk Audit');
+    $agent = HiiAI::make();
 
     expect((string) $agent->instructions())
-        ->toContain('You are HiiAI')
-        ->toContain('Active mode: Risk Audit')
-        ->toContain('OP-8842');
+        ->toContain('HiiAI Command')
+        ->toContain('Private Military, Defence and Law-Enforcement Enterprise AI Assistant');
 
-    expect(iterator_to_array($agent->tools()))
-        ->toHaveCount(1)
-        ->and(collect($agent->tools())->first())->toBeInstanceOf(HiiAITelemetryTool::class);
+    $tools = iterator_to_array($agent->tools());
+
+    expect($tools)->toHaveCount(4)
+        ->and($tools[0])->toBeInstanceOf(HiiAITelemetryTool::class);
 
     $tool = new HiiAITelemetryTool;
     $payload = json_decode($tool->handle(new Request(['query' => 'critical incidents'])), true, 512, JSON_THROW_ON_ERROR);

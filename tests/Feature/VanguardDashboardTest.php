@@ -1,27 +1,23 @@
 <?php
 
-use App\Ai\Agents\HiiAI;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
-    HiiAI::fake();
 });
 
-test('authenticated users see the full three-column dashboard with charts, tables and copilot', function () {
+test('authenticated users see the three-column dashboard with tabular content and copilot', function () {
     $this->actingAs($this->user)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('VANGUARD')
-        ->assertSee('Command Overview')
-        ->assertSeeText('Revenue vs. Tactical Expenditure')
-        ->assertSeeText('Division Resource Allocation')
-        ->assertSeeText('Telemetry Efficiency & Risk Index')
+        ->assertSeeText('Command Overview')
         ->assertSeeText('Table View I — Active Deployment & Transaction Ledger')
         ->assertSeeText('Table View II — Regional Unit Readiness Matrix')
-        ->assertSee('Tactical Copilot')
-        ->assertSee('Issue command, query telemetry, or dictate note...');
+        ->assertDontSeeText('Revenue vs. Tactical Expenditure')
+        ->assertSeeText('Explore Ideas')
+        ->assertSee('Issue command, Analyze Data, or dictate note..');
 });
 
 test('navbar search is modelable and reactively filters the operations ledger', function () {
@@ -93,58 +89,52 @@ test('day night toggle persists preference and notifies the parent shell and lay
         ->assertSet('darkMode', true);
 });
 
-test('sidebar collapse is modelable and menu selection updates the parent header', function () {
+test('sidebar collapse is modelable and AI Interactions load from the database', function () {
+    DB::table('agent_conversations')->insert([
+        'id' => 'conv-sidebar-01',
+        'participant_type' => $this->user->getMorphClass(),
+        'participant_id' => $this->user->getKey(),
+        'title' => 'Border logistics review',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
     Livewire::actingAs($this->user)
         ->test('vanguard-sidebar')
         ->call('toggleSidebar')
         ->assertSet('collapsed', true)
-        ->call('selectMenu', 'Threat & Risk Audit')
-        ->assertDispatched('vanguard:menu-selected', key: 'Threat & Risk Audit');
-
-    Livewire::actingAs($this->user)
-        ->test('pages::vanguard-dashboard')
-        ->dispatch('vanguard:menu-selected', key: 'Threat & Risk Audit')
-        ->assertSet('activeMenu', 'Threat & Risk Audit')
-        ->assertSee('Threat & Risk Audit');
+        ->call('toggleSidebar')
+        ->assertSet('collapsed', false)
+        ->assertSee('AI Interactions')
+        ->assertSee('Border logistics review')
+        ->assertSee(route('ai-research.conversation', ['conversationId' => 'conv-sidebar-01']));
 });
 
-test('telemetry timeframe binds to the parent and switches chart buckets', function () {
-    Livewire::actingAs($this->user)
-        ->test('vanguard-telemetry-chart')
-        ->call('setTimeframe', '30D')
-        ->assertSet('timeframe', '30D')
-        ->assertSee('Wk 1');
-
-    Livewire::actingAs($this->user)
-        ->test('pages::vanguard-dashboard')
-        ->set('lineTimeframe', '30D')
-        ->assertSee('Wk 1');
-});
-
-test('copilot sends directives to HiiAI, appends the response and can be cleared', function () {
-    HiiAI::fake(['HiiAI briefing: 2 critical incidents require containment.']);
-
+test('copilot dispatches a stream directive and finalizes streamed replies', function () {
     $component = Livewire::actingAs($this->user)
         ->test('vanguard-copilot')
         ->call('selectCopilotMode', 'Risk Audit')
         ->assertSet('copilotMode', 'Risk Audit')
-        ->set('copilotMessage', 'Summarize critical priority incidents')
+        ->set('hiiCommand', 'Summarize critical priority incidents')
         ->call('sendCommand')
-        ->assertSet('copilotMessage', '')
+        ->assertSet('hiiCommand', '')
         ->assertSee('Summarize critical priority incidents')
+        ->assertDispatched('start-stream', message: 'Summarize critical priority incidents');
+
+    expect($component->instance()->chatMessages)->toHaveCount(3)
+        ->and($component->instance()->chatMessages[2]['streaming'])->toBeTrue();
+
+    $component->dispatch('stream-complete', text: 'HiiAI briefing: 2 critical incidents require containment.')
         ->assertSee('HiiAI briefing: 2 critical incidents require containment.');
 
-    HiiAI::assertPrompted('Summarize critical priority incidents');
-    expect($component->instance()->chatMessages)->toHaveCount(3);
+    expect($component->instance()->chatMessages[2]['streaming'])->toBeFalse();
 
     $component->call('clearChat')
-        ->assertSet('conversationId', null)
-        ->assertSee('Console cleared. Ready for new tactical queries.');
+        ->assertSee('Console cleared. Ready for new command.')
+        ->assertDispatched('conversation-reset');
 });
 
 test('parent inspect action forwards a diagnostic directive to the copilot', function () {
-    HiiAI::fake(['Diagnostic complete for OP-8841.']);
-
     Livewire::actingAs($this->user)
         ->test('pages::vanguard-dashboard')
         ->call('inspectOperation', 'OP-8841', 'Northern Ridge')
@@ -154,7 +144,8 @@ test('parent inspect action forwards a diagnostic directive to the copilot', fun
     Livewire::actingAs($this->user)
         ->test('vanguard-copilot')
         ->dispatch('vanguard:run-prompt', prompt: 'Run tactical diagnostic on OP-8841 (Northern Ridge)')
-        ->assertSee('Diagnostic complete for OP-8841.');
+        ->assertSee('Run tactical diagnostic on OP-8841 (Northern Ridge)')
+        ->assertDispatched('start-stream', message: 'Run tactical diagnostic on OP-8841 (Northern Ridge)');
 });
 
 test('copilot mode dropdown, microphone indicator and toast events work', function () {
@@ -165,13 +156,13 @@ test('copilot mode dropdown, microphone indicator and toast events work', functi
         ->assertSee('Risk Audit Mode')
         ->call('selectCopilotMode', 'Field Brief')
         ->assertSet('copilotMode', 'Field Brief')
-        ->assertDispatched('vanguard:toast', message: 'Switched Copilot to Field Brief mode')
+        ->assertDispatched('vanguard:toast', message: 'Switched HiiAI to Field Brief mode')
         ->call('toggleRecording')
         ->assertSet('isRecording', true)
         ->assertSee('Listening for voice command...')
         ->call('toggleRecording')
         ->assertSet('isRecording', false)
-        ->assertSet('copilotMessage', 'Summarize critical priority incidents')
+        ->assertSet('hiiCommand', 'Summarize critical priority incidents')
         ->assertDispatched('vanguard:toast', message: 'Voice dictation captured');
 
     Livewire::actingAs($this->user)

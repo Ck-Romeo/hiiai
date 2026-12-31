@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Ai\Agents\HiiAI;
+use App\Data\HiiAiConversationData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Laravel\Ai\Exceptions\StreamErrorException;
@@ -17,15 +18,24 @@ class StreamController extends Controller
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:2000'],
             'conversation_id' => ['nullable', 'string', 'max:255'],
+            'attachments' => ['nullable', 'array', 'max:5'],
+            'attachments.*.name' => ['required', 'string', 'max:255'],
+            'attachments.*.path' => ['required', 'string', 'max:512'],
+            'attachments.*.disk' => ['required', 'string', 'max:50'],
+            'attachments.*.type' => ['required', 'string', 'in:stored-document'],
+            'attachments.*.mime' => ['nullable', 'string', 'max:150'],
+            'attachments.*.size' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $message = $validated['message'];
         $conversationId = $validated['conversation_id'] ?? null;
+        $attachments = $validated['attachments'] ?? [];
         $user = $request->user();
 
         return response()->stream(function () use (
             $message,
             $conversationId,
+            $attachments,
             $user
         ) {
             // Prevent PHP from terminating long-running AI streams.
@@ -36,6 +46,7 @@ class StreamController extends Controller
 
             $hasStreamedContent = false;
             $completedConversationId = null;
+            $streamedText = '';
 
             /**
              * Send an SSE event to the frontend.
@@ -45,10 +56,10 @@ class StreamController extends Controller
                     return false;
                 }
 
-                echo 'data: ' . json_encode(
+                echo 'data: '.json_encode(
                     $payload,
                     JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-                ) . "\n\n";
+                )."\n\n";
 
                 if (ob_get_level() > 0) {
                     @ob_flush();
@@ -65,7 +76,7 @@ class StreamController extends Controller
                     'conversation_id' => $conversationId,
                 ]);
 
-                $agent = new HiiAI();
+                $agent = new HiiAI;
 
                 // Continue an existing conversation or start a new one.
                 if ($conversationId) {
@@ -114,6 +125,7 @@ class StreamController extends Controller
                     if ($event instanceof TextDelta) {
 
                         $hasStreamedContent = true;
+                        $streamedText .= $event->delta;
 
                         if (! $send([
                             'content' => $event->delta,
@@ -128,6 +140,13 @@ class StreamController extends Controller
                     ?: $conversationId;
 
                 if ($finalConversationId) {
+                    $conversationData = new HiiAiConversationData;
+                    $conversationData->attachSentDescriptors($finalConversationId, $attachments);
+
+                    if ($streamedText !== '') {
+                        $conversationData->attachGeneratedBrief($finalConversationId, $streamedText);
+                    }
+
                     $send([
                         'conversation_id' => $finalConversationId,
                     ]);
@@ -200,14 +219,14 @@ class StreamController extends Controller
 
             // Signal the frontend that this stream has terminated.
             if (! connection_aborted()) {
-            echo "data: [DONE]\n\n";
+                echo "data: [DONE]\n\n";
 
-            if (ob_get_level() > 0) {
-                @ob_flush();
+                if (ob_get_level() > 0) {
+                    @ob_flush();
+                }
+
+                flush();
             }
-
-            flush();
-        }
 
         }, 200, [
             'Content-Type' => 'text/event-stream; charset=UTF-8',
