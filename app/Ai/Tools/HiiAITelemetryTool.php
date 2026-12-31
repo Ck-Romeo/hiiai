@@ -2,7 +2,7 @@
 
 namespace App\Ai\Tools;
 
-use App\Data\VanguardDashboardData;
+use App\Data\HiiAiDashboardData;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Ai\Contracts\Tool;
@@ -21,7 +21,7 @@ readonly class HiiAITelemetryTool implements Tool
      */
     public function description(): string
     {
-        return 'Look up current Vanguard dashboard telemetry, including KPIs, operations ledger, and unit readiness.';
+        return 'Look up current HiiAI dashboard telemetry, including KPIs, operations ledger, and unit readiness.';
     }
 
     /**
@@ -30,7 +30,7 @@ readonly class HiiAITelemetryTool implements Tool
     public function handle(Request $request): string
     {
         $query = strtolower((string) $request->string('query'));
-        $data = app(VanguardDashboardData::class);
+        $data = app(HiiAiDashboardData::class);
 
         $payload = match (true) {
             str_contains($query, 'incident'), str_contains($query, 'critical'), str_contains($query, 'operation') => [

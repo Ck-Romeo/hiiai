@@ -1,6 +1,6 @@
 <?php
 
-use App\Data\VanguardDashboardData;
+use App\Data\HiiAiDashboardData;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -15,7 +15,7 @@ new class extends Component
     #[Computed]
     public function units(): array
     {
-        return app(VanguardDashboardData::class)->readinessMatrix();
+        return app(HiiAiDashboardData::class)->readinessMatrix();
     }
 };
 ?>

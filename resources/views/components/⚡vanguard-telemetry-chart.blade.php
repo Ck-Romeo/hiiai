@@ -1,6 +1,6 @@
 <?php
 
-use App\Data\VanguardDashboardData;
+use App\Data\HiiAiDashboardData;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Modelable;
 use Livewire\Component;
@@ -20,7 +20,7 @@ new class extends Component
     #[Computed]
     public function telemetry(): array
     {
-        return app(VanguardDashboardData::class)->telemetry($this->timeframe);
+        return app(HiiAiDashboardData::class)->telemetry($this->timeframe);
     }
 
     public function setTimeframe(string $timeframe): void

@@ -1,6 +1,6 @@
 <?php
 
-use App\Data\VanguardDashboardData;
+use App\Data\HiiAiDashboardData;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Reactive;
 use Livewire\Component;
@@ -28,7 +28,7 @@ new class extends Component
         $needle = strtolower(trim($this->search));
 
         return array_values(array_filter(
-            app(VanguardDashboardData::class)->operations(),
+            app(HiiAiDashboardData::class)->operations(),
             function (array $row) use ($needle): bool {
                 $matchesStatus = $this->filter === 'ALL' || $row['status'] === $this->filter;
                 $matchesSearch = $needle === '' || collect($row)

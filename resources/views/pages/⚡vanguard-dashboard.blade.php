@@ -1,6 +1,6 @@
 <?php
 
-use App\Data\VanguardDashboardData;
+use App\Data\HiiAiDashboardData;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -116,7 +116,7 @@ new #[Layout('layouts::vanguard')] #[Title('HiiAI | Command Dashboard')] class e
      */
     public function exportBrief(): StreamedResponse
     {
-        $rows = app(VanguardDashboardData::class)->operations();
+        $rows = app(HiiAiDashboardData::class)->operations();
 
         return response()->streamDownload(function () use ($rows): void {
             $handle = fopen('php://output', 'w');

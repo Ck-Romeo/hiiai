@@ -9,7 +9,7 @@ namespace App\Data;
  * without any JS chart library. Replace the sample arrays with Eloquent
  * queries, cached aggregates, or service calls where marked with TODO.
  */
-readonly class VanguardDashboardData
+readonly class HiiAiDashboardData
 {
     /**
      * Left sidebar navigation groups.
@@ -25,6 +25,14 @@ readonly class VanguardDashboardData
                 'label' => 'Menus',
                 'items' => [
                     ['key' => 'Command Overview', 'label' => 'Command Overview', 'icon' => 'layout-dashboard'],
+                    ['key' => 'AI Research', 'label' => 'AI Research', 'icon' => 'bar-chart-3'],
+                    ['key' => 'Work Place', 'label' => 'Work Place', 'icon' => 'bar-chart-3'],
+                   
+                ],
+            ],
+            [
+                'label' => 'Intelligence',
+                'items' => [
                     ['key' => 'Active Personnel', 'label' => 'Active Personnel', 'icon' => 'bar-chart-3'],
                     ['key' => 'Inactive Personnel', 'label' => 'Inactive Personnel', 'icon' => 'truck', 'badge' => 12, 'tone' => 'army'],
                     ['key' => 'Total Strength ', 'label' => 'Total Strength ', 'icon' => 'alert-triangle', 'badge' => 3, 'tone' => 'crimson'],
@@ -33,11 +41,6 @@ readonly class VanguardDashboardData
                     ['key' => 'Core', 'label' => 'Core', 'icon' => 'users'],
                     ['key' => 'Divs', 'label' => 'Divs', 'icon' => 'users'],
                     ['key' => 'Course', 'label' => 'Course', 'icon' => 'users'],
-                ],
-            ],
-            [
-                'label' => 'Intelligence',
-                'items' => [
                     ['key' => 'Geo-Recon Telemetry', 'label' => 'Geo-Recon Telemetry', 'icon' => 'radar'],
                     ['key' => 'Budget & Expenditure', 'label' => 'Budget & Expenditure', 'icon' => 'wallet'],
                     ['key' => 'Compliance Ledger', 'label' => 'Compliance Ledger', 'icon' => 'file-check-2'],

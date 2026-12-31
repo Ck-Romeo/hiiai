@@ -1,6 +1,6 @@
 <?php
 
-use App\Data\VanguardDashboardData;
+use App\Data\HiiAiDashboardData;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Modelable;
 use Livewire\Component;
@@ -35,7 +35,7 @@ new class extends Component
     #[Computed]
     public function notifications(): array
     {
-        return app(VanguardDashboardData::class)->notifications();
+        return app(HiiAiDashboardData::class)->notifications();
     }
 
     /** @return array<int, array{id: int, title: string, desc: string, time: string, type: string}> */

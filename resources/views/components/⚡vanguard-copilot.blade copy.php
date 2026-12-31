@@ -1,7 +1,7 @@
 <?php
 
 use App\Ai\Agents\HiiAI;
-use App\Data\VanguardDashboardData;
+use App\Data\HiiAiDashboardData;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -17,7 +17,7 @@ use Livewire\Component;
  * AI integration: every submitted directive is sent to the HiiAI agent via the
  * Laravel AI SDK. Conversation history persists via HiiAI's RemembersConversations
  * trait; if the configured provider is unavailable, a deterministic telemetry
- * summary from VanguardDashboardData keeps the console usable offline.
+ * summary from HiiAiDashboardData keeps the console usable offline.
  */
 new class extends Component
 {
@@ -47,7 +47,7 @@ new class extends Component
     #[Computed]
     public function quickPrompts(): array
     {
-        return app(VanguardDashboardData::class)->quickPrompts();
+        return app(HiiAiDashboardData::class)->quickPrompts();
     }
 
     #[On('vanguard:run-prompt')]
@@ -157,7 +157,7 @@ new class extends Component
         } catch (\Throwable $exception) {
             report($exception);
 
-            return app(VanguardDashboardData::class)->copilotReply($message, $this->copilotMode);
+            return app(HiiAiDashboardData::class)->copilotReply($message, $this->copilotMode);
         }
     }
 };

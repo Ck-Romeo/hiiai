@@ -1,6 +1,6 @@
 <?php
 
-use App\Data\VanguardDashboardData;
+use App\Data\HiiAiDashboardData;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -15,7 +15,7 @@ new class extends Component
     #[Computed]
     public function segments(): array
     {
-        return app(VanguardDashboardData::class)->allocation();
+        return app(HiiAiDashboardData::class)->allocation();
     }
 };
 ?>

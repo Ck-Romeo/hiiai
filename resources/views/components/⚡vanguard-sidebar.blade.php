@@ -1,6 +1,6 @@
 <?php
 
-use App\Data\VanguardDashboardData;
+use App\Data\HiiAiDashboardData;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Modelable;
 use Livewire\Attributes\Reactive;
@@ -35,7 +35,7 @@ new class extends Component
     #[Computed]
     public function menuGroups(): array
     {
-        return app(VanguardDashboardData::class)->menuGroups();
+        return app(HiiAiDashboardData::class)->menuGroups();
     }
 
     public function toggleSidebar(): void
@@ -135,7 +135,7 @@ new class extends Component
 
         {{-- Quick prompt suggestions --}}
         <div class="space-y-1.5">
-            <p class="px-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">Chat History</p>
+            <p class="px-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">AI Interraction</p>
             @foreach ($this->conversations as $prompt)
                 <a href="{{ route('c.dashboard', ['conversationId' => $prompt['id']]) }}" wire:key="prompt-{{ $loop->index }}"
                         class="group flex w-full items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-slate-600 transition hover:border-army-600/30 hover:bg-army-50 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:bg-slate-800">

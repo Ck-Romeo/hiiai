@@ -1,6 +1,6 @@
 <?php
 
-use App\Data\VanguardDashboardData;
+use App\Data\HiiAiDashboardData;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -16,7 +16,7 @@ new class extends Component
     #[Computed]
     public function chart(): array
     {
-        return app(VanguardDashboardData::class)->barChart();
+        return app(HiiAiDashboardData::class)->barChart();
     }
 };
 ?>
