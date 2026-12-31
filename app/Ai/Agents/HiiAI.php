@@ -29,7 +29,7 @@ class HiiAI implements Agent, Conversational, HasTools
 
     public function instructions(): Stringable|string
     {
-        $path = resource_path('ai/prompts/hiiai.md');
+        $path = resource_path('ai/prompts/hiiai-command.md');
 
         if (! is_file($path)) {
             throw new RuntimeException(

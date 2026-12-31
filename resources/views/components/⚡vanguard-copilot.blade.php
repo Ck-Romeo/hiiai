@@ -24,7 +24,7 @@ new class extends Component
 {
     public bool $showModeMenu = false;
     public bool $isRecording = false;
-    public string $copilotMode = 'Analytics';
+    public string $copilotMode = 'You';
     public string $hiiCommand = '';
     public ?string $conversationId = null;
     /** @var array<int, array{role: string, text: string, mode: string, time: string}> */
@@ -47,7 +47,11 @@ new class extends Component
             $this->chatMessages = [
             [
                 'role' => 'assistant',
-                'text' => 'Ready for briefing, Commander. Operational yield is up <strong class="text-army-700 dark:text-army-300">14.2%</strong>, while 2 priority alerts require review in Redwood Cyber Defense.',
+                'text' => 'Helps you make sense of data, conduct research, explore ideas, and make informed decisions—all within a secure, private AI environment.
+
+Your data stays protected within your authorised institutional infrastructure.
+
+What are we working on together today?',
                 'time' => now()->format('H:i'),
                 'streaming'=>false,
             ],
@@ -87,7 +91,7 @@ new class extends Component
     {
         $this->copilotMode = $mode;
         $this->showModeMenu = false;
-        $this->dispatch('vanguard:toast', message: "Switched Copilot to {$mode} mode");
+        $this->dispatch('vanguard:toast', message: "Switched HiiAI to {$mode} mode");
     }
 
     public function toggleModeMenu(): void
@@ -174,7 +178,7 @@ new class extends Component
         $this->chatMessages = [
             [
                 'role' => 'assistant',
-                'text' => 'Console cleared. Ready for new tactical queries.',
+                'text' => 'Console cleared. Ready for new command.',
                 'mode' => $this->copilotMode,
                 'streaming'=>false,
                 'time' => now()->format('H:i'),
@@ -235,9 +239,9 @@ public function handleStreamError(
                 <x-vanguard.icon name="sparkles" />
             </div>
             <div>
-                <h2 class="text-xs leading-tight font-bold text-slate-900 dark:text-white">Tactical Copilot</h2>
+                <h2 class="text-xs leading-tight font-bold text-slate-900 dark:text-white">Explore Ideas </h2>
                 <span class="flex items-center gap-1 text-[10px] font-medium text-army-600 dark:text-army-400">
-                    <span class="inline-block size-1.5 rounded-full bg-army-600"></span> HiiAI • Online • Encrypted
+                    <span class="inline-block size-1.5 rounded-full bg-army-600"></span> HiiAI • Connected • Encrypted
                 </span>
             </div>
         </div>
@@ -254,7 +258,7 @@ public function handleStreamError(
             @if ($message['role'] === 'user')
                 <div wire:key="chat-{{ $index }}" class="ml-6 rounded-2xl rounded-tr-xs bg-army-600 p-3.5 text-white shadow-2xs">
                     <div class="mb-1 flex items-center justify-between opacity-85">
-                        <span class="text-[10px] font-bold tracking-wider uppercase">YOU • {{ $message['mode'] }}</span>
+                        <span class="text-[10px] font-bold tracking-wider uppercase">{{ $message['mode'] }}</span>
                         <span class="text-[10px]">{{ $message['time'] }}</span>
                     </div>
                     <p class="leading-relaxed">{{ $message['text'] }}</p>
@@ -263,7 +267,7 @@ public function handleStreamError(
             
                 <div wire:key="chat-{{ $index }}" class="mr-3 rounded-2xl rounded-tl-xs border border-slate-200/70 bg-slate-100/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-800/80">
                     <div class="mb-1.5 flex items-center justify-between">
-                        <span class="text-[11px] font-bold text-crimson-800 dark:text-crimson-400">HIIAI</span>
+                        <span class="text-[11px] font-bold text-crimson-800 dark:text-crimson-400">HIIAI Command</span>
                         <span class="text-[10px] text-slate-400">{{ $message['time'] }}</span>
                     </div>
                     <p class="leading-relaxed text-slate-700 dark:text-slate-200">
@@ -294,7 +298,7 @@ public function handleStreamError(
 
         <div class="rounded-2xl border border-slate-200 bg-white shadow-2xs transition-all focus-within:border-army-600 focus-within:ring-2 focus-within:ring-army-600/15 dark:border-slate-700 dark:bg-slate-800 dark:focus-within:border-army-500">
             
-                      <textarea wire:model="hiiCommand" rows="3" placeholder="{{ $isRecording ? 'Speak clearly... transcribing tactical audio...' : 'Issue command, query telemetry, or dictate note...' }}" class="w-full resize-none bg-transparent p-3 pb-1 text-xs leading-relaxed text-slate-800 placeholder-slate-400 focus:outline-none dark:text-slate-100" @keydown.enter.prevent="if (!$event.shiftKey) { $wire.sendCommand() }"></textarea>
+                      <textarea wire:model="hiiCommand" rows="3" placeholder="{{ $isRecording ? 'Speak clearly... transcribing tactical audio...' : 'Issue command, Analyze Data, or dictate note...' }}" class="w-full resize-none bg-transparent p-3 pb-1 text-xs leading-relaxed text-slate-800 placeholder-slate-400 focus:outline-none dark:text-slate-100" @keydown.enter.prevent="if (!$event.shiftKey) { $wire.sendCommand() }"></textarea>
 
             <div class="relative flex items-center justify-between gap-2 px-2.5 pt-1 pb-2.5">
                 {{-- Mode dropdown menu button --}}

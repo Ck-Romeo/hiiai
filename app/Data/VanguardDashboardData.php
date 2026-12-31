@@ -3,7 +3,7 @@
 namespace App\Data;
 
 /**
- * Single data source for the Vanguard dashboard.
+ * Single data source for the DADP dashboard.
  *
  * Every method below returns plain arrays so the Livewire view can render
  * without any JS chart library. Replace the sample arrays with Eloquent
@@ -25,11 +25,14 @@ readonly class VanguardDashboardData
                 'label' => 'Menus',
                 'items' => [
                     ['key' => 'Command Overview', 'label' => 'Command Overview', 'icon' => 'layout-dashboard'],
-                    ['key' => 'Tactical Analytics', 'label' => 'Tactical Analytics', 'icon' => 'bar-chart-3'],
-                    ['key' => 'Sector Logistics', 'label' => 'Sector Logistics', 'icon' => 'truck', 'badge' => 12, 'tone' => 'army'],
-                    ['key' => 'Threat & Risk Audit', 'label' => 'Threat & Risk Audit', 'icon' => 'alert-triangle', 'badge' => 3, 'tone' => 'crimson'],
-                    ['key' => 'Resource Allocation', 'label' => 'Resource Allocation', 'icon' => 'pie-chart'],
-                    ['key' => 'Field Units & Roster', 'label' => 'Field Units & Roster', 'icon' => 'users'],
+                    ['key' => 'Active Personnel', 'label' => 'Active Personnel', 'icon' => 'bar-chart-3'],
+                    ['key' => 'Inactive Personnel', 'label' => 'Inactive Personnel', 'icon' => 'truck', 'badge' => 12, 'tone' => 'army'],
+                    ['key' => 'Total Strength ', 'label' => 'Total Strength ', 'icon' => 'alert-triangle', 'badge' => 3, 'tone' => 'crimson'],
+                    ['key' => 'Ranks', 'label' => 'Ranks', 'icon' => 'pie-chart'],
+                    ['key' => 'Units', 'label' => 'Units', 'icon' => 'users'],
+                    ['key' => 'Core', 'label' => 'Core', 'icon' => 'users'],
+                    ['key' => 'Divs', 'label' => 'Divs', 'icon' => 'users'],
+                    ['key' => 'Course', 'label' => 'Course', 'icon' => 'users'],
                 ],
             ],
             [
@@ -58,7 +61,7 @@ readonly class VanguardDashboardData
     {
         return [
             ['id' => 1, 'title' => 'Critical Perimeter Anomaly', 'desc' => 'Sector 4 firewall triggered high-priority block.', 'time' => '2m ago', 'type' => 'critical'],
-            ['id' => 2, 'title' => 'Supply Convoy Arrived', 'desc' => '1st Vanguard Armored received Q4 fuel reserves.', 'time' => '24m ago', 'type' => 'success'],
+            ['id' => 2, 'title' => 'Supply Convoy Arrived', 'desc' => '1st DADP Armored received Q4 fuel reserves.', 'time' => '24m ago', 'type' => 'success'],
             ['id' => 3, 'title' => 'Expenditure Threshold Alert', 'desc' => 'Defense R&D reached 82% of monthly allocation.', 'time' => '1h ago', 'type' => 'critical'],
             ['id' => 4, 'title' => 'Telemetry Sync Complete', 'desc' => 'All 148 field units reporting nominal status.', 'time' => '3h ago', 'type' => 'success'],
         ];
@@ -74,10 +77,10 @@ readonly class VanguardDashboardData
     public function kpis(): array
     {
         return [
-            ['label' => 'Operational Yield', 'value' => '$2,849,400', 'delta' => '+14.2%', 'note' => 'Vs. $2,495,100 prior quarter', 'tone' => 'army', 'icon' => 'trending-up'],
-            ['label' => 'Tactical Burn Rate', 'value' => '$612,850', 'delta' => '+3.8%', 'note' => 'Within 5% containment threshold', 'tone' => 'crimson', 'icon' => 'flame'],
-            ['label' => 'Active Field Units', 'value' => '148 / 152', 'delta' => '97.3%', 'note' => '4 units in scheduled maintenance', 'tone' => 'army', 'icon' => 'shield'],
-            ['label' => 'Priority Incidents', 'value' => '07', 'delta' => '2 Critical', 'note' => 'Avg. resolution time: 18 mins', 'tone' => 'crimson', 'icon' => 'siren'],
+            ['label' => 'Active Personnel', 'value' => '849,400', 'delta' => '+2.2%', 'note' => 'Vs. 495,100 prior Years', 'tone' => 'army', 'icon' => 'trending-up'],
+            ['label' => 'Inactive', 'value' => '12,850', 'delta' => '+3.8%', 'note' => ' 5% containment threshold', 'tone' => 'crimson', 'icon' => 'flame'],
+            ['label' => 'Missing', 'value' => '5 / 152', 'delta' => '0.3%', 'note' => 'in active service', 'tone' => 'army', 'icon' => 'shield'],
+            ['label' => 'Sick', 'value' => '07', 'delta' => '2 Critical', 'note' => 'Avg. normal ailment ', 'tone' => 'crimson', 'icon' => 'siren'],
         ];
     }
 
@@ -171,7 +174,7 @@ readonly class VanguardDashboardData
     public function readinessMatrix(): array
     {
         return [
-            ['name' => '1st Vanguard Armored', 'color' => '#556B2F', 'personnel' => 420, 'supply' => 94, 'risk' => 'Low (0.12)', 'riskTone' => 'army', 'efficiency' => '98.2 / 100'],
+            ['name' => '1st DADP Armored', 'color' => '#556B2F', 'personnel' => 420, 'supply' => 94, 'risk' => 'Low (0.12)', 'riskTone' => 'army', 'efficiency' => '98.2 / 100'],
             ['name' => 'Redwood Cyber Defense', 'color' => '#8B1E24', 'personnel' => 185, 'supply' => 76, 'risk' => 'Elevated (0.68)', 'riskTone' => 'crimson', 'efficiency' => '84.5 / 100'],
             ['name' => '7th Recon & Aerial', 'color' => '#6f844e', 'personnel' => 310, 'supply' => 89, 'risk' => 'Moderate (0.31)', 'riskTone' => 'slate', 'efficiency' => '91.8 / 100'],
             ['name' => 'Southern Supply Corps', 'color' => '#991B1B', 'personnel' => 540, 'supply' => 97, 'risk' => 'Low (0.09)', 'riskTone' => 'army', 'efficiency' => '96.4 / 100'],
@@ -208,6 +211,6 @@ readonly class VanguardDashboardData
             return 'Q4 Tactical Expenditure stands at $612,850 (+3.8% QoQ), remaining safely inside the 5.0% variance ceiling.';
         }
 
-        return "Directive logged under {$mode}. Cross-referencing live telemetry: 1st Vanguard Armored is operating at 98.2% efficiency, while Redwood Cyber Hub has 2 active containment flags under review.";
+        return "Directive logged under {$mode}. Cross-referencing live telemetry: 1st DADP Armored is operating at 98.2% efficiency, while Redwood Cyber Hub has 2 active containment flags under review.";
     }
 }
